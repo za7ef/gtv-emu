@@ -75,6 +75,8 @@ service gtv_logcat /system/bin/logcat -b main -b system -b crash -v brief -f /de
     oneshot
     user root
     group root log
+    # بدون seclabel يرفض init التشغيل حتى في الوضع المتساهل (لا انتقال نطاق من init إلى logcat_exec)
+    seclabel u:r:logpersist:s0
 EOF
 get /etc/selinux/vendor_sepolicy.cil $W/vendor.cil
 cat >> $W/vendor.cil <<'EOF'
