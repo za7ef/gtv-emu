@@ -70,9 +70,8 @@ cat >> $W/init.new <<'EOF'
 on property:ro.boot.gtv.logcat=1
     start gtv_logcat
 
-service gtv_logcat /system/bin/logcat -b main -b system -b crash -v brief -f /dev/kmsg *:W Zygote:I SystemServer:I AndroidRuntime:I ActivityManager:I
+service gtv_logcat /system/bin/sh -c "while true; do /system/bin/logcat -b main -b system -b crash -v brief '*:W' Zygote:I SystemServer:I AndroidRuntime:I ActivityManager:I; sleep 5; done > /dev/kmsg 2>&1"
     disabled
-    oneshot
     user root
     group root log
     # بدون seclabel يرفض init التشغيل حتى في الوضع المتساهل (لا انتقال نطاق من init إلى logcat_exec)
