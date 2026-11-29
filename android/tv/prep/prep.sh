@@ -58,9 +58,11 @@ awk '
     print "    setprop ro.vendor.hwcomposer.mode ${ro.boot.hardware.hwcomposer.mode}"
     print "    setprop ro.vendor.hwcomposer.display_framebuffer_format ${ro.boot.hardware.hwcomposer.display_framebuffer_format}"
     print "    setprop ro.sf.lcd_density ${ro.boot.lcd_density}"
+    print "    # مضاعف المهل (Watchdog في system_server وغيره) لأن المحاكاة أبطأ بكثير من العتاد"
+    print "    setprop ro.hw_timeout_multiplier ${ro.boot.hw_timeout_multiplier}"
     done = 1 }
   { print }' $W/init.rc > $W/init.new
-grep -q display_finder_mode $W/init.new || fail "init.ranchu.rc patch"
+grep -q display_finder_mode $W/init.new && grep -q hw_timeout_multiplier $W/init.new || fail "init.ranchu.rc patch"
 get /etc/selinux/vendor_sepolicy.cil $W/vendor.cil
 cat >> $W/vendor.cil <<'EOF'
 (allow ueventd tmpfs (chr_file (relabelfrom setattr getattr)))
