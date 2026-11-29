@@ -54,7 +54,13 @@ def main():
         open(a.out, 'wb').write(boot_img(k, r, a.cmdline))
     if a.vendor_out:
         r = open(a.vendor_ramdisk, 'rb').read() if a.vendor_ramdisk else b''
-        bc = ''.join('%s = "%s"\n' % tuple(x.split('=', 1)) for x in a.bootconfig).encode()
+        # المفتاح المكرر في bootconfig خطأ تحليل في النواة («Value is redefined») فيُهمَل الملف كله؛
+        # لذلك يُحتفظ بآخر قيمة لكل مفتاح مع الإبقاء على ترتيب أول ظهور له
+        kv = {}
+        for x in a.bootconfig:
+            k, v = x.split('=', 1)
+            kv[k.strip()] = v
+        bc = ''.join('%s = "%s"\n' % (k, v) for k, v in kv.items()).encode()
         open(a.vendor_out, 'wb').write(vendor_boot_img(r, a.vendor_cmdline, bc))
 
 

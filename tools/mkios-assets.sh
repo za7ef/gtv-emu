@@ -89,7 +89,7 @@ fi
 
 if [ $TV = 1 ]; then
   sh "$ROOT/android/scripts/fetch-gki.sh" "$WORK/gki"
-  (cd "$WORK/gki" && HW=ranchu FSTAB_FILE="$ROOT/android/tv/fstab.gtv" sh "$ROOT/android/scripts/mkvendorboot.sh" . hardwareegl=angle && cp vb.img "$OUT/tv-vendor_boot.img")
+  (cd "$WORK/gki" && HW=ranchu FSTAB_FILE="$ROOT/android/tv/fstab.gtv" sh "$ROOT/android/scripts/mkvendorboot.sh" . && cp vb.img "$OUT/tv-vendor_boot.img")
   cp "$WORK/gki/boot-6.1-gz.img" "$OUT/tv-boot.img"
   cp "$WORK/gki/init_boot.img" "$OUT/tv-init_boot.img"
   if [ -z "$CF_PARTS" ]; then
