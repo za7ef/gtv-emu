@@ -1,0 +1,71 @@
+# تشخيص إقلاع Android TV 16 على مضيف ARM64 حقيقي (مع المترجم الفوري) دون جهاز آيفون.
+# يبني المحاكي وملفات الإقلاع من الشيفرة الحالية، وينزّل صورة Google من dl.google.com داخل المشغّل فقط
+# (لا تُنشر ولا تُرفع)، ويجهّزها بالطريقة نفسها التي يتبعها التطبيق، ثم يُقلعها ويجمع السجلات.
+name: تشخيص إقلاع Android TV
+on:
+  workflow_dispatch:
+    inputs:
+      minutes:
+        description: "مدة تشغيل أندرويد بالدقائق"
+        default: "100"
+      jit:
+        description: "استخدام المترجم الفوري"
+        type: boolean
+        default: true
+      memory:
+        description: "ذاكرة الضيف بالميغابايت"
+        default: "2048"
+permissions:
+  contents: read
+jobs:
+  boot:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 330
+    env:
+      TV_URL: https://dl.google.com/android/repository/sys-img/android-tv/arm64-v8a-36_r04.zip
+      TV_SHA: 7398e2f00e5df28332027d5a131fcbefb8d5823bc7103a65a035575d271ffcca
+    steps:
+      - uses: actions/checkout@v4
+      - name: بناء المحاكي
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq zlib1g-dev >/dev/null
+          ./build.sh
+          mkdir -p logs
+      - name: بناء ملفات الإقلاع من الشيفرة الحالية
+        run: WORK=/tmp/assets-work ./tools/mkios-assets.sh out
+      - name: تنزيل صورة Android TV من Google
+        run: |
+          curl -fsSL -o /tmp/tv.zip "$TV_URL"
+          echo "$TV_SHA  /tmp/tv.zip" | sha256sum -c -
+      - name: استخراج الأقسام
+        run: ./gtv-emu --atv-extract /tmp/tv.zip /tmp/tvdisk.img && rm -f /tmp/tv.zip
+      - name: تجهيز الأقسام داخل آلة Alpine
+        run: |
+          timeout 3600 ./gtv-emu -k out/alpine-Image.gz -i out/tv-prep-initrd.gz -d /tmp/tvdisk.img -m 512 --smp 2 \
+            < /dev/null > logs/prep.log 2> logs/prep-emu.log || true
+          grep -a "GTVPREP" logs/prep.log || true
+          grep -aq "GTVPREP-OK" logs/prep.log
+      - name: إقلاع Android TV وجمع السجلات
+        run: |
+          JIT=--jit; [ "${{ inputs.jit }}" = "true" ] || JIT=--no-jit
+          # \002 = انتظار سطر الأوامر. بعده حلقة في الخلفية تطبع الحالة كل 3 دقائق وتفرّغ سجلات الأعطال.
+          FEED=$(printf '\002%s\n' 'cd /; (i=0; while [ $i -lt 200 ]; do i=$((i+1)); sleep 180; echo "=== GTVDIAG $i up=$(cut -d" " -f1 /proc/uptime) boot=$(getprop sys.boot_completed) zygote=$(getprop init.svc.zygote) ss=$(pidof system_server) bpf=$(getprop init.svc.bpfloader) bpfdone=$(getprop bpf.progs_loaded)"; if [ $((i%5)) -eq 1 ]; then echo "=== GTVDIAG-CRASH"; logcat -d -b crash 2>&1 | tail -150; echo "=== GTVDIAG-LOG"; logcat -d -b main -b system 2>&1 | grep -aiE "bpf|zygote|AndroidRuntime|system_server|art|dex2oat|FATAL|SIGILL|SIGSEGV" | tail -250; ls -l /data/tombstones 2>&1; for t in /data/tombstones/tombstone_0[0-9]; do [ -f $t ] && { echo "=== $t"; head -60 $t; }; done; fi; done) &')
+          timeout -s TERM "$(( ${{ inputs.minutes }} * 60 ))" ./gtv-emu --bootimg out/tv-boot.img --vendor-boot out/tv-vendor_boot.img \
+            --init-boot out/tv-init_boot.img -d /tmp/tvdisk.img -m "${{ inputs.memory }}" --smp 2 $JIT \
+            --screenshot logs/screen.png --feed "$FEED" < /dev/null > logs/console.log 2> logs/emu.log || true
+          tail -5 logs/emu.log || true
+      - name: ملخص
+        if: always()
+        run: |
+          {
+            echo '## ملخص التشخيص'; echo '```'
+            tail -4 logs/emu.log 2>/dev/null
+            grep -aE "GTVDIAG [0-9]" logs/console.log 2>/dev/null | tail -20
+            grep -aiE "bpfloader|netbpfload|reboot|zygote|system_server|SIGILL|undefined instruction|Fatal signal" logs/console.log 2>/dev/null | grep -av GTVDIAG | head -120
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tv-diagnose-logs
+          path: logs/
