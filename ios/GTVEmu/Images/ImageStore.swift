@@ -204,8 +204,26 @@ final class ImageStore: NSObject, ObservableObject {
             let m = try JSONDecoder().decode(ImageManifest.self, from: d)
             try d.write(to: cachedManifestURL)
             manifest = m
+            pruneStaleFiles(m)
         } catch {
             lastError = error.localizedDescription
+        }
+    }
+
+    /// يحذف من مجلد كل نظام الملفات التي لم تعد في manifest. أسماء الملفات تحمل بداية بصمتها،
+    /// فالنسخ القديمة بعد التحديث تبقى بأسمائها السابقة وتشغل المساحة دون فائدة.
+    @MainActor private func pruneStaleFiles(_ m: ImageManifest) {
+        guard preparingID == nil, tasks.isEmpty, !EmulatorEngine.shared.isRunning else { return }
+        let fm = FileManager.default
+        for p in m.profiles {
+            let keep = Set(p.files.map { $0.name })
+            let d = Self.root.appendingPathComponent(p.id, isDirectory: true)
+            guard let items = try? fm.contentsOfDirectory(atPath: d.path) else { continue }
+            for name in items where !keep.contains(name) {
+                // ملفات التنزيل أو التجهيز الجزئية للنسخة الحالية (مثل الاسم.part) تبقى
+                if keep.contains(where: { name.hasPrefix($0 + ".") }) { continue }
+                try? fm.removeItem(at: d.appendingPathComponent(name))
+            }
         }
     }
 
