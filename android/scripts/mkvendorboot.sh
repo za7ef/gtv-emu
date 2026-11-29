@@ -11,6 +11,6 @@ for kv in hardware=${HW:-gtv} boot_devices=a000000.virtio_mmio selinux=permissiv
   hardwareegl=angle hardware.vulkan=pastel hardware.gralloc=minigbm hardware.hwcomposer=ranchu \
   hardware.hwcomposer.mode=client lcd_density=240 opengles.version=196609 cpuvulkan.version=4202496 \
   vendor.apex.com.android.hardware.graphics.composer=com.android.hardware.graphics.composer.ranchu hardware.hwcomposer.display_finder_mode=drm hardware.hwcomposer.display_framebuffer_format=rgba \
-  hw_timeout_multiplier=${HW_TIMEOUT_MULTIPLIER:-20} debug.sf.nobootanimation=${NO_BOOTANIM:-0} "$@"; do
+  hw_timeout_multiplier=${HW_TIMEOUT_MULTIPLIER:-20} debug.sf.nobootanimation=${NO_BOOTANIM:-0} gtv.logcat=${GTV_LOGCAT:-0} "$@"; do
   B="$B --bootconfig androidboot.$kv"; done
 python3 $T/mkbootimg.py --vendor-ramdisk vr.gz --vendor-cmdline "console=ttyAMA0 earlycon=pl011,0x09000000 printk.devkmsg=on" $B --vendor-out vb.img

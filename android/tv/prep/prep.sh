@@ -63,6 +63,19 @@ awk '
     done = 1 }
   { print }' $W/init.rc > $W/init.new
 grep -q display_finder_mode $W/init.new && grep -q hw_timeout_multiplier $W/init.new || fail "init.ranchu.rc patch"
+# تشخيص اختياري: نسخ تحذيرات logcat إلى سجل النواة (المنفذ التسلسلي) عند androidboot.gtv.logcat=1،
+# لأن صورة Google بنسخة user ولا تفتح صدفة على المنفذ التسلسلي
+cat >> $W/init.new <<'EOF'
+
+on property:ro.boot.gtv.logcat=1
+    start gtv_logcat
+
+service gtv_logcat /system/bin/logcat -b main -b system -b crash -v brief -f /dev/kmsg *:W Zygote:I SystemServer:I AndroidRuntime:I ActivityManager:I
+    disabled
+    oneshot
+    user root
+    group root log
+EOF
 get /etc/selinux/vendor_sepolicy.cil $W/vendor.cil
 cat >> $W/vendor.cil <<'EOF'
 (allow ueventd tmpfs (chr_file (relabelfrom setattr getattr)))

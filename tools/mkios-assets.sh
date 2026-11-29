@@ -89,6 +89,8 @@ fi
 
 if [ $TV = 1 ]; then
   sh "$ROOT/android/scripts/fetch-gki.sh" "$WORK/gki"
+  # سير عمل التشخيص يفعّل نسخ logcat إلى المنفذ التسلسلي؛ الملفات المنشورة للتطبيق لا تفعّله
+  case "$GITHUB_WORKFLOW" in *تشخيص*) export GTV_LOGCAT=1 ;; esac
   (cd "$WORK/gki" && HW=ranchu FSTAB_FILE="$ROOT/android/tv/fstab.gtv" sh "$ROOT/android/scripts/mkvendorboot.sh" . && cp vb.img "$OUT/tv-vendor_boot.img")
   cp "$WORK/gki/boot-6.1-gz.img" "$OUT/tv-boot.img"
   cp "$WORK/gki/init_boot.img" "$OUT/tv-init_boot.img"
@@ -111,10 +113,15 @@ def sha(p):
     with open(p, 'rb') as f:
         for b in iter(lambda: f.read(1 << 20), b''): h.update(b)
     return h.hexdigest()
+def versioned(name, digest):
+    # الاسم المحلي يحمل بداية البصمة: التطبيق يتحقق من وجود الملف باسمه فقط،
+    # فتغيّر المحتوى يغيّر الاسم ويُنزَّل الملف من جديد، ويحذف التطبيق النسخة القديمة
+    stem, dot, ext = name.partition('.')
+    return '%s-%s%s%s' % (stem, digest[:8], dot, ext)
 def ent(role, name, asset=None, gunzip=False, size=None):
     a = asset or name
-    e = {"role": role, "name": name, "sha256": sha(a), "size": size or os.path.getsize(a)}
-    if asset: e["asset"] = asset
+    digest = sha(a)
+    e = {"role": role, "name": versioned(name, digest), "asset": a, "sha256": digest, "size": size or os.path.getsize(a)}
     if gunzip: e["gunzip"] = True
     return e
 profiles = [{
@@ -145,7 +152,9 @@ if len(sys.argv) > 2 and sys.argv[2] == "1":
             ent("boot", "tv-boot.img"), ent("vendor_boot", "tv-vendor_boot.img"), ent("init_boot", "tv-init_boot.img"),
             dict(ent("prep_kernel", "prep-Image.gz", asset="alpine-Image.gz")),
             ent("prep_initrd", "tv-prep-initrd.gz"),
-            {"role": "disk", "name": "tvdisk.img", "generated": True, "size": 5247074304}]})
+            # القرص المولَّد مرتبط بنسخة قرص التجهيز: تغيّر سكربت التجهيز يعيد التجهيز
+            {"role": "disk", "name": versioned("tvdisk.img", sha("tv-prep-initrd.gz")),
+             "generated": True, "size": 5247074304}]})
 json.dump({"version": 1, "profiles": profiles}, open("manifest.json", "w"), ensure_ascii=False, indent=2)
 print(open("manifest.json").read())
 PY
