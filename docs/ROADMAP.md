@@ -73,5 +73,13 @@
 - init أندرويد 16 الحقيقي في المرحلة الأولى: تحميل الوحدات، وfstab، وتركيب /system، ونقل الجذر، وتسليم selinux_setup.
 - التالي: تشغيل المرحلة الثانية من init (SELinux وservicemanager) بصورة system من AOSP، ثم SurfaceFlinger.
 
+## حالة Android TV 16 (الإصدار 0.6.0)
+
+- أُصلح تكرار مفتاح `hardwareegl` في bootconfig: كانت النواة ترفض bootconfig كاملًا بسببه («Value is redefined») فتضيع كل خصائص `androidboot`. أصبح `tools/mkbootimg.py` يحذف المفاتيح المكررة (تفوز القيمة الأخيرة).
+- بعد الإصلاح ينجح bpfloader، وتعمل SurfaceFlinger ويظهر شعار Android TV، ويبدأ system_server.
+- يُضبط `ro.hw_timeout_multiplier=20` عبر bootconfig ليمدّد مهل Watchdog وغيره مع المحاكاة البطيئة.
+- العائق الحالي: خدمة DisplayManagerService تنتظر الشاشة الافتراضية أكثر من خمس دقائق ثم تبلّغ أنها غير موجودة، وينهار system_server بعدها فتُعاد Zygote. السرعة الحالية على معالج ARM64 في GitHub نحو 70 مليون تعليمة في الثانية مع JIT.
+- للتشخيص: سير العمل «تشخيص إقلاع Android TV» ينسخ تحذيرات logcat إلى سجل النواة (`androidboot.gtv.logcat=1`).
+
 </div>
 
