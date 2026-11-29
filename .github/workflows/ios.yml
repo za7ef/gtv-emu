@@ -83,8 +83,19 @@ jobs:
           BUILD: ${{ steps.ver.outputs.build }}
         run: |
           cp ios/GTVEmu.ipa "GTVEmu-$VERSION-b$BUILD.ipa"
-          gh release create "$TAG" "GTVEmu-$VERSION-b$BUILD.ipa" \
-            --target "${{ github.sha }}" \
-            --title "GTV Emu $VERSION (بناء $BUILD)" \
-            --notes-file ios/whatsnew.md \
-            --latest
+          # يُعاد النشر حتى 5 مرات عند أخطاء GitHub المؤقتة (مثل HTTP 500 في البناء 14)
+          for i in 1 2 3 4 5; do
+            if gh release view "$TAG" >/dev/null 2>&1; then
+              gh release upload "$TAG" "GTVEmu-$VERSION-b$BUILD.ipa" --clobber && exit 0
+            elif gh release create "$TAG" "GTVEmu-$VERSION-b$BUILD.ipa" \
+                --target "${{ github.sha }}" \
+                --title "GTV Emu $VERSION (Build $BUILD)" \
+                --notes-file ios/whatsnew.md \
+                --latest; then
+              exit 0
+            fi
+            echo "::warning::فشل النشر (المحاولة $i)، إعادة المحاولة بعد $((i * 20)) ثانية"
+            sleep $((i * 20))
+          done
+          echo "::error::تعذّر نشر الإصدار بعد 5 محاولات"
+          exit 1
